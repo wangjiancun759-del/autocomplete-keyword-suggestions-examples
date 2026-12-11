@@ -1,0 +1,135 @@
+{
+  "name": "Weekly new autocomplete keywords to Slack (Apify Autocomplete Keyword Suggestions)",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "weeks",
+              "weeksInterval": 1,
+              "triggerAtDay": [
+                1
+              ],
+              "triggerAtHour": 7
+            }
+          ]
+        }
+      },
+      "id": "a1c0e7d0-0001-4f00-9a00-000000000001",
+      "name": "Every Monday",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.apify.com/v2/acts/duongtuanvu1111~autocomplete-keyword-suggestions/run-sync-get-dataset-items",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "{\n  \"keywords\": [\n    \"your keyword\",\n    \"another keyword\"\n  ],\n  \"sources\": [\n    \"google\",\n    \"youtube\",\n    \"bing\",\n    \"amazon\"\n  ],\n  \"country\": \"us\",\n  \"language\": \"en\",\n  \"expansion\": \"alphabet\",\n  \"onlyNew\": true,\n  \"maxSuggestions\": 3000\n}",
+        "options": {
+          "timeout": 310000
+        }
+      },
+      "id": "a1c0e7d0-0002-4f00-9a00-000000000002",
+      "name": "Run Autocomplete Keyword Suggestions",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        240,
+        0
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "REPLACE_WITH_YOUR_CREDENTIAL_ID",
+          "name": "Apify API token (Header Auth: Authorization = Bearer <token>)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// One Slack message per run: new suggestions grouped by source, max 30 per source.\nconst rows = $input.all().map(i => i.json);\nconst errors = rows.filter(r => r.status === 'error');\nconst ok = rows.filter(r => r.status === 'ok');\nif (!ok.length && !errors.length) return [];\nconst by = {};\nfor (const r of ok) (by[r.source] ??= []).push(r.suggestion);\nlet text = `*${ok.length} new search suggestions this week*\\n`;\nfor (const [s, list] of Object.entries(by)) {\n  text += `\\n*${s}* (${list.length}): ${list.slice(0, 30).join(', ')}${list.length > 30 ? ', ...' : ''}`;\n}\nfor (const e of errors) text += `\\n:warning: ${e.source} / ${e.seedKeyword}: ${e.error}`;\nreturn [{ json: { text } }];"
+      },
+      "id": "a1c0e7d0-0003-4f00-9a00-000000000003",
+      "name": "Build one message",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        480,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "#seo",
+          "mode": "name"
+        },
+        "text": "={{ $json.text }}",
+        "otherOptions": {}
+      },
+      "id": "a1c0e7d0-0004-4f00-9a00-000000000004",
+      "name": "Post to Slack",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.2,
+      "position": [
+        720,
+        0
+      ],
+      "credentials": {
+        "slackApi": {
+          "id": "REPLACE_WITH_YOUR_CREDENTIAL_ID",
+          "name": "Slack account"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Every Monday": {
+      "main": [
+        [
+          {
+            "node": "Run Autocomplete Keyword Suggestions",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Run Autocomplete Keyword Suggestions": {
+      "main": [
+        [
+          {
+            "node": "Build one message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build one message": {
+      "main": [
+        [
+          {
+            "node": "Post to Slack",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {}
+}
